@@ -6,9 +6,11 @@ h1,h2,#go,#count{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400}
 h1{font-size:clamp(38px,5vw,52px);line-height:1.05;margin:0}
 h2{font-size:32px;line-height:1.1;margin:0 0 12px}
 p{margin:6px 0 0}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,460px);min-height:100%}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,430px);min-height:100%}
 #stage{position:sticky;top:0;height:100vh;height:100dvh;background:var(--deep);overflow:hidden}
-#view{display:block;width:100%;height:100%}
+#view,#labels{position:absolute;inset:0;display:block;width:100%;height:100%}#labels{pointer-events:none}
+#loading,#noGl:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;color:#fff;font-size:18px}
+.racing #stage{position:fixed;inset:0;height:100dvh;z-index:2}
 #setup{padding:28px clamp(16px,2.5vw,36px)}
 label,legend{font-weight:700;padding:0}
 fieldset{border:0;margin:18px 0 0;padding:0}
@@ -52,9 +54,10 @@ button:hover{background:#08292d1c}
 #rank .in{color:var(--sun);font-weight:700}
 #controls{position:absolute;right:16px;bottom:16px;display:flex;gap:8px}
 #controls button{background:#052529e6;border-color:#fff;color:#fff}
-#count{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:150px;color:var(--sun);pointer-events:none}
+#count{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-size:170px;color:#fff;-webkit-text-stroke:12px #17121f;paint-order:stroke fill;pointer-events:none}
+#result{margin-bottom:5vh}
 dialog{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px;border:3px solid var(--ink);border-radius:18px;background:var(--sun);color:var(--ink)}
-dialog::backdrop{background:#052529b0}
+dialog::backdrop{background:#052529b0}#result::backdrop{background:linear-gradient(transparent 30%,#17121fa0)}
 dialog form>label:not(.check){display:block;margin-top:12px}
 #winList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #winList li{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--paper);border-radius:12px;font:26px/1.2 Jua,"Noto Sans KR",sans-serif;overflow-wrap:anywhere}

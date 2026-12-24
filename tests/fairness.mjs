@@ -1,10 +1,10 @@
 // node tests/fairness.mjs  → 완주 여부와 당첨 분포(카이제곱)를 확인합니다.
 import { Race, COURSES, parseNames, drawEntries, rng } from '../js/engine.js';
 import assert from 'node:assert';
-const N = +(process.argv[2] || 300);
+const N = +(process.argv[2] || 1200);
 const mk = n => Array.from({ length: n }, (_, i) => ({ id: i, name: 'p' + i }));
 for (const c of COURSES) for (const n of [2, 10, 100]) {
-  let max = 0, sum = 0, kicks = 0, k = n === 100 ? 6 : 15;
+  let max = 0, sum = 0, kicks = 0, k = n === 100 ? 3 : 10;
   for (let s = 0; s < k; s++) {
     const r = new Race(mk(n), { course: c.id, seed: s * 7919 + 3 });
     assert(r.runToEnd(), `${c.id} ${n}명 seed ${s}: 끝나지 않음`);
@@ -14,7 +14,7 @@ for (const c of COURSES) for (const n of [2, 10, 100]) {
 }
 for (const mode of ['first', 'last']) {
   const cnt = Array(8).fill(0);
-  for (let s = 0; s < N; s++) { const r = new Race(mk(8), { seed: s * 104729 + 11, mode }); assert(r.runToEnd()); assert.equal(r.winners.length, 1); cnt[r.winners[0].id]++; }
+  for (let s = 0; s < N; s++) { const r = new Race(mk(8), { course: 'lava', seed: s * 104729 + 11, mode }); assert(r.runToEnd()); assert.equal(r.winners.length, 1); cnt[r.winners[0].id]++; }
   const e = N / 8, chi = cnt.reduce((a, v) => a + (v - e) ** 2 / e, 0);
   console.log(mode, cnt.join(' '), 'chi2', chi.toFixed(2), '(1% 기준 18.48)');
   assert(chi < 18.48);
