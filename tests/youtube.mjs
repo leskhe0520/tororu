@@ -1,0 +1,12 @@
+import { videoId, loadComments } from '../js/youtube.js';
+import assert from 'node:assert';
+const V = 'abcdefghijk';
+for (const u of [V, `https://youtu.be/${V}?t=3`, `https://www.youtube.com/watch?a=1&v=${V}&t=1`, `https://youtube.com/shorts/${V}`]) assert.equal(videoId(u), V);
+assert.equal(videoId('https://example.com'), null);
+const item = (id, name, text) => ({ snippet: { topLevelComment: { snippet: { authorChannelId: { value: id }, authorDisplayName: name, textDisplay: text } } } });
+const pages = [{ items: [item('1', '@a', '참여'), item('1', '@a', '참여!'), item('2', '@b', '안녕')], nextPageToken: 'n' }, { items: [item('3', '@c*9', '참여')] }];
+const get = async u => ({ ok: true, json: async () => pages[u.includes('pageToken=n') ? 1 : 0] });
+assert.deepEqual(await loadComments({ url: V, key: 'k', word: '참여', get }), ['@a', '@c 9']);
+assert.equal((await loadComments({ url: V, key: 'k', once: false, get })).length, 4);
+await assert.rejects(loadComments({ url: V, key: 'k', maxPages: 1, get }), /너무 많아/);
+console.log('유튜브 검사 통과');

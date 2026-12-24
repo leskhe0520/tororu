@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>또르르 추첨</title>
+<meta name="claude:search" content="이름을 적으면 구슬이 되어 코스를 굴러 내려가고, 먼저(또는 마지막에) 도착한 구슬이 당첨되는 추첨 게임. 노란 바탕에 짙은 청록 코스 화면. 구슬 레이스, 랜덤 뽑기, 제비뽑기, marble race picker.">
+<meta name="description" content="이름을 적으면 구슬이 굴러 당첨자를 정하는 무료 추첨 게임">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f0405a'/%3E%3Cpath d='M4 12q12 10 24 2' stroke='%23fff' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="구슬 코스">
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <ol id="rank" aria-label="현재 순위"></ol>
+      <div id="controls">
+        <button type="button" id="speed" aria-label="재생 속도">1배속</button>
+        <button type="button" id="skip">바로 결과</button>
+        <button type="button" id="stop">그만두기</button>
+      </div>
+    </div>
+    <p id="count" aria-live="assertive"></p>
+  </section>
+
+  <form id="setup">
+    <h1>또르르 추첨</h1>
+    <p>이름을 적으면 구슬이 됩니다. 굴려서 당첨자를 정하세요.</p>
+
+    <div class="row"><label for="names">참가자</label><output id="total"></output></div>
+    <textarea id="names" rows="7" spellcheck="false" placeholder="한 줄에 한 명씩, 또는 쉼표로 구분"></textarea>
+    <p class="hint"><b>이름*3</b>처럼 쓰면 구슬이 3개가 됩니다. 구슬이 100개를 넘으면 무작위로 100개만 출발합니다.</p>
+    <div class="tools">
+      <button type="button" id="dedupe">중복 지우기</button>
+      <button type="button" id="clear">비우기</button>
+      <button type="button" id="openYt">유튜브 댓글 불러오기</button>
+    </div>
+
+    <fieldset>
+      <legend>코스</legend>
+      <div id="courses"></div>
+    </fieldset>
+
+    <div class="pair">
+      <fieldset>
+        <legend>당첨 기준</legend>
+        <div class="seg">
+          <label><input type="radio" name="mode" value="first" checked><span>먼저 도착</span></label>
+          <label><input type="radio" name="mode" value="last"><span>꼴찌</span></label>
+        </div>
+      </fieldset>
+      <div>
+        <label for="winners">당첨 인원</label>
+        <div class="step"><button type="button" id="less" aria-label="줄이기">−</button><input id="winners" type="number" inputmode="numeric" min="1" max="20" value="1"><button type="button" id="more" aria-label="늘리기">+</button></div>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="sound"> 소리 켜기</label>
+    <p id="error" role="alert"></p>
+    <button id="go">굴리기</button>
+    <p class="hint">명단은 서버로 보내지 않고 이 브라우저 안에서만 처리합니다. 출발 자리는 매번 무작위로 섞입니다.</p>
+  </form>
+</main>
+
+<dialog id="result" aria-labelledby="resTitle">
+  <h2 id="resTitle"></h2>
+  <ul id="winList"></ul>
+  <p id="resNote"></p>
+  <div class="tools">
+    <button type="button" id="copy">결과 복사</button>
+    <button type="button" id="replay">다시 보기</button>
+    <button type="button" id="without">당첨자 빼고 다시</button>
+    <button type="button" id="close" class="main">처음으로</button>
+  </div>
+</dialog>
+
+<dialog id="yt" aria-labelledby="ytTitle">
+  <form id="ytForm">
+    <h2 id="ytTitle">유튜브 댓글 불러오기</h2>
+    <label for="ytUrl">영상 주소</label>
+    <input id="ytUrl" placeholder="https://www.youtube.com/watch?v=...">
+    <label for="ytKey">YouTube Data API 키</label>
+    <input id="ytKey" type="password" autocomplete="off">
+    <p class="hint">Google Cloud에서 무료로 발급받은 본인 키를 넣으세요. 저장하지 않으며, 댓글을 요청할 때 구글로만 보냅니다.</p>
+    <label for="ytWord">이 단어가 든 댓글만 (선택)</label>
+    <input id="ytWord">
+    <label class="check"><input type="checkbox" id="ytOnce" checked> 한 사람당 한 번만</label>
+    <p id="ytMsg" role="status"></p>
+    <div class="tools">
+      <button type="button" id="ytClose">닫기</button>
+      <button id="ytLoad" class="main">불러오기</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
