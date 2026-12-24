@@ -15,7 +15,7 @@ let race, last, running = false, speed = 1, start = 0, prev = 0, acc = 0, previe
 
 /* ---------- 입력 ---------- */
 $('courses').innerHTML = COURSES.map((c, i) =>
-  `<label><input type="radio" name="course" value="${c.id}" ${i ? '' : 'checked'}><span>${c.name}<small>${c.note}</small></span></label>`).join('');
+  `<label><input type="radio" name="course" value="${c.id}" ${i ? '' : 'checked'}><span><img src="assets/${c.id}.jpg" alt="" width="480" height="270"><b>${c.name}</b><small>${c.note}</small></span></label>`).join('');
 let saved = null;
 try { saved = sessionStorage.getItem('tororu.names'); } catch {}
 $('names').value = saved ?? '하늘\n바다\n구름\n노을\n이슬\n바람\n햇살\n별빛';
@@ -32,6 +32,7 @@ function refresh() {
 }
 $('names').oninput = refresh;
 $('courses').onchange = refresh;
+$('quality').onchange = () => view?.quality($('quality').value);
 const setCount = v => { $('winners').value = Math.min(20, Math.max(1, v)); };
 $('less').onclick = () => setCount(count() - 1);
 $('more').onclick = () => setCount(count() + 1);
@@ -60,7 +61,7 @@ function launch(setup) {
   race = new Race(setup.entries, setup.opt);
   view?.setRace(race, setup.opt.seed);
   running = true; doneAt = 0; acc = 0; start = performance.now(); nextRank = 0; heard = 0;
-  document.body.classList.add('racing');
+  document.body.classList.add('racing'); $('veil').classList.remove('on');
   $('setup').inert = true;
   $('skip').focus({ preventScroll: true });
   if ($('sound').checked) audio();
@@ -88,7 +89,7 @@ function finish() {
   $('resNote').textContent = `${n}명 중 ${w.length}명, ${race.course.name}` + (last.total > last.entries.length ? `. 구슬 ${last.total}개 중 ${last.entries.length}개를 무작위로 골라 출발했습니다.` : '');
   $('without').hidden = n - w.length < 2;
   $('copy').textContent = '결과 복사';
-  $('result').showModal(); $('close').focus();
+  document.body.classList.add('podium'); $('result').showModal(); $('close').focus();
 }
 $('copy').onclick = async () => {
   const text = `또르르 추첨 결과\n${race.winners.map((m, i) => `${i + 1}. ${m.name}`).join('\n')}\n(${$('resNote').textContent})`;
@@ -97,7 +98,7 @@ $('copy').onclick = async () => {
 };
 $('close').onclick = () => $('result').close();
 let keep = false;
-$('result').onclose = () => { if (!keep) reset(); keep = false; };
+$('result').onclose = () => { document.body.classList.remove('podium'); if (!keep) reset(); keep = false; };
 $('replay').onclick = () => { keep = true; $('result').close(); launch(last); };
 $('without').onclick = () => {
   const out = new Set(race.winners.map(m => m.id));
@@ -109,12 +110,16 @@ $('without').onclick = () => {
 /* ---------- 소리 ---------- */
 let ac, heard = 0, lastTick = 0;
 function audio() { try { ac ??= new AudioContext(); ac.resume(); } catch {} }
-function tone(f, len, delay = 0, vol = .12) {
+let bus;
+function tone(f, len, delay = 0, vol = .12) {   // 유리 울림: 배음 셋에 짧은 잔향
   if (!ac) return;
-  const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + delay;
-  o.type = 'triangle'; o.frequency.value = f;
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
-  o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len);
+  if (!bus) {
+    bus = ac.createGain(); const wet = ac.createConvolver(), n = ac.sampleRate * 1.4, buf = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.5; }
+    wet.buffer = buf; const g = ac.createGain(); g.gain.value = .35; bus.connect(ac.destination); bus.connect(wet).connect(g).connect(ac.destination);
+  }
+  const t = ac.currentTime + delay;
+  [[1, 1], [2.76, .45], [5.4, .18]].forEach(([k, a]) => { const o = ac.createOscillator(), v = ac.createGain(); o.frequency.value = f * k; v.gain.setValueAtTime(vol * a, t); v.gain.exponentialRampToValueAtTime(.0004, t + len * (1.6 - k * .2)); o.connect(v).connect(bus); o.start(t); o.stop(t + len * 1.6); });
 }
 
 let nextRank = 0, doneAt = 0;
@@ -142,14 +147,15 @@ function frame(now) {
       const slow = !calm && !race.done && rest < 7 && (race.mode === 'last' ? race.live.length <= race.want + 2 : race.winners.length < race.want) ? .4 : 1;
       acc += dt * speed * slow;
       while (acc >= STEP) { race.step(); acc -= STEP; }
-      if (ac && $('sound').checked && race.hits > heard && now - lastTick > 55) { tone(700 + Math.random() * 900, .05, 0, .035); lastTick = now; }
+      if (ac && $('sound').checked && race.hits > heard && now - lastTick > 55) { tone(1500 + Math.random() * 1700, .13, 0, .02); lastTick = now; }
       heard = race.hits;
     }
     if (now > nextRank) { showRank(); nextRank = now + 150; }
-    if (race.done && doneAt <= 0) { const quick = doneAt < 0; doneAt = now + (quick ? 300 : 2200); view?.celebrate(); showRank(); if ($('sound').checked) [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, i * .12)); }
-    if (race.done && now > doneAt) { finish(); mode = 'race'; }
-  } else if ($('result').open) { mode = 'race'; for (acc += dt; acc >= STEP; acc -= STEP) race.step(); }
-  if (document.visibilityState === 'visible') view?.frame(now, dt, mode);
+    if (race.done && doneAt <= 0) { const quick = doneAt < 0; doneAt = now + (quick ? 300 : 2200); view?.celebrate(); showRank(); if ($('sound').checked) [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 1.3, i * .13, .08)); }
+    if (race.done && now > doneAt - 450) $('veil').classList.add('on');
+    if (race.done && now > doneAt) { view?.podium(race.winners); finish(); mode = view ? 'podium' : 'race'; setTimeout(() => $('veil').classList.remove('on'), 60); }
+  } else if ($('result').open) mode = 'podium';
+  if (document.visibilityState === 'visible') view?.frame(now, dt, mode, running && mode === 'race' ? acc : 0);
 }
 
 /* ---------- 유튜브 ---------- */
@@ -169,7 +175,7 @@ $('ytForm').onsubmit = async e => {
 };
 
 // 글꼴이 준비된 뒤 그려야 트랙의 글자가 제 모양으로 나옵니다.
-await Promise.race([document.fonts?.load('40px Jua', '출발도착').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+await Promise.race([document.fonts?.load('700 40px "Gowun Batang"', '출발도착').catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 refresh();
 $('loading').remove();
 requestAnimationFrame(frame);
