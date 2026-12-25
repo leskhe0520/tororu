@@ -2,17 +2,19 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from '../vendor/three/addons/utils/BufferGeometryUtils.js';
 import { DS, place, dish, rng } from './engine.js';
+import { makeProps } from './props.js';
 import { rich, skyMat, lavaMat, softCloud } from './shaders.js';
 
+const PI2 = Math.PI / 2;
 const C = h => new THREE.Color(h), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 
 export const THEMES = {
   dune: { top: '#24427f', mid: '#e58a5c', low: '#ffd3a0', fog: '#eab08a', far: 380, cirrus: 0.75, sun: '#ffc68a', sunI: 4.2, dir: [-60, 30, 52], hemi: ['#ffc6a4', '#8a4630', 0.75], floor: 'walnut', rail: '#e2b468', railR: 0.2, led: '#ffd9a0', ledI: 0.5, post: '#1f6f6a', move: '#e2b468', bloom: 0.16, ground: ['#bd7a50', '#d2a273', '#8a4f36'], strata: 0.55 },
-  market: { top: '#04071c', mid: '#1b1a4a', low: '#5a2f62', fog: '#1d1a42', far: 260, cirrus: 0.2, sun: '#b4c2ff', sunI: 1.9, dir: [50, 60, -30], hemi: ['#98a2f0', '#7a4a70', 1.5], floor: 'lacquer', rail: '#e8b85c', railR: 0.18, led: '#ffb45a', ledI: 2.2, post: '#b3202f', move: '#e8b85c', bloom: 0.42, stars: 1, ground: ['#332c4a', '#443a5c', '#211b34'] },
+  market: { top: '#04071c', mid: '#1b1a4a', low: '#5a2f62', fog: '#1d1a42', far: 260, cirrus: 0.2, sun: '#b4c2ff', sunI: 1.9, dir: [50, 60, -30], hemi: ['#98a2f0', '#7a4a70', 1.5], floor: 'lacquer', rail: '#e8b85c', railR: 0.18, led: '#ffb45a', ledI: 2.2, post: '#c42c3a', move: '#e8b85c', bloom: 0.42, stars: 1, ground: ['#332c4a', '#443a5c', '#211b34'] },
   lava: { top: '#0b0608', mid: '#33100f', low: '#c23d12', fog: '#35110e', far: 250, sun: '#ffb68c', sunI: 2.6, dir: [40, 55, 40], hemi: ['#d98a70', '#ff3c08', 0.75], floor: 'obsidian', rail: '#c97b4a', railR: 0.25, led: '#ff6a1e', ledI: 2.6, post: '#d8d2cc', move: '#c97b4a', bloom: 0.46, ground: ['#231b1e', '#3a2c2e', '#120d0f'] },
-  cloud: { top: '#1a57b8', mid: '#4f97dc', low: '#8dc0ea', fog: '#9cc6ea', far: 480, cirrus: 0.6, sun: '#ffe0b0', sunI: 3.1, dir: [50, 46, -40], hemi: ['#cfe2ff', '#b0a0c8', 0.75], floor: 'marble', rail: '#e9b78c', railR: 0.16, led: '#fff0d8', ledI: 0.5, post: '#2b4a8f', move: '#e9b78c', bloom: 0.13 },
-  orbit: { top: '#010208', mid: '#050716', low: '#0c0e28', fog: '#070818', far: 460, sun: '#e6ecff', sunI: 3.4, dir: [60, 50, 20], hemi: ['#8a9cff', '#4a2a80', 0.6], floor: 'titanium', rail: '#c9d2e4', railR: 0.22, led: '#58dcff', ledI: 3, post: '#e24a9e', move: '#c9d2e4', bloom: 0.5, stars: 2.2, nebula: 1 },
+  cloud: { top: '#1a57b8', mid: '#4f97dc', low: '#8dc0ea', fog: '#9cc6ea', far: 480, cirrus: 0.6, sun: '#ffe0b0', sunI: 3.1, dir: [50, 46, -40], hemi: ['#cfe2ff', '#b0a0c8', 0.75], floor: 'marble', rail: '#f3ae62', railR: 0.3, led: '#fff0d8', ledI: 0.5, post: '#2b4a8f', move: '#f3ae62', bloom: 0.13 },
+  orbit: { top: '#010208', mid: '#050716', low: '#0c0e28', fog: '#070818', far: 460, sun: '#e6ecff', sunI: 1.9, dir: [60, 50, 20], hemi: ['#8a9cff', '#4a2a80', 0.6], floor: 'titanium', rail: '#c9d2e4', railR: 0.22, led: '#58dcff', ledI: 3, post: '#e24a9e', move: '#c9d2e4', bloom: 0.5, stars: 2.2, nebula: 1 },
 };
 
 /* ---------- 도구 ---------- */
@@ -70,7 +72,7 @@ function surface(kind, rand) {
     for (const x of [0, 512, 1024]) for (const y of [0, 512, 1024]) { const d = (r, ...a) => put([[x, y - r], [x + r, y], [x, y + r], [x - r, y]], ...a); d(58, ...GOLD); d(50, '#27406f', 130, 36, 0); d(16, ...GOLD); }
   } else {
     bar(0, 0, S, S, '#0c0f18', 70, 120, 200);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { const k = 0.8 + rand() * 0.35, o = i % 2 ? 64 : 0; for (const w of j === 7 && o ? [-S, 0] : [0]) { bar(i * 256 + 3, j * 128 + 3 + o + w, 250, 122, shade('#4b5468', k), 145, 85 + rand() * 40, 235); if ((i * 3 + j) % 5 === 0) bar(i * 256 + 96, j * 128 + 60 + o + w, 64, 6, '#0a2030', 100, 90, 0, '#58dcff'); for (const [a, b] of [[14, 14], [240, 14], [14, 112], [240, 112]]) bar(i * 256 + a - 3, j * 128 + b + o + w - 3, 6, 6, '#1c2130', 90, 110, 240); } }
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 8; j++) { const k = 0.8 + rand() * 0.35, o = i % 2 ? 64 : 0; for (const w of j === 7 && o ? [-S, 0] : [0]) { bar(i * 256 + 3, j * 128 + 3 + o + w, 250, 122, shade('#4b5468', k), 145, 135 + rand() * 40, 190); if ((i * 3 + j) % 5 === 0) bar(i * 256 + 96, j * 128 + 60 + o + w, 64, 6, '#0a2030', 100, 90, 0, '#58dcff'); for (const [a, b] of [[14, 14], [240, 14], [14, 112], [240, 112]]) bar(i * 256 + a - 3, j * 128 + b + o + w - 3, 6, 6, '#1c2130', 90, 110, 240); } }
     col.globalAlpha = 0.05; for (let k = 0; k < 1800; k++) { col.fillStyle = rand() < 0.5 ? '#fff' : '#000'; col.fillRect(rand() * S, rand() * S, 40 + rand() * 160, 1); } col.globalAlpha = 1;
   }
   const trim = kind === 'titanium' ? ['#c9d2e4', 160, 60, 255] : kind === 'obsidian' ? ['#c97b4a', 160, 70, 255] : GOLD;
@@ -117,7 +119,7 @@ export function buildWorld(course, seed) {
     const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m;
   }
   strip(i => Array.from({ length: 17 }, (_, j) => { const u = c.hw[i] * (j / 8 - 1); return [u, dish(u)]; }), 0, N - 1, surface(th.floor, rand));
-  const railMat = metal(th.rail, th.railR); railMat.side = THREE.DoubleSide;
+  const railMat = metal(th.rail, th.railR); if (c.id === 'cloud') railMat.metalness = 0.72; railMat.side = THREE.DoubleSide;
   const body = new THREE.MeshPhysicalMaterial({ color: th.floor === 'marble' ? '#e6dcd2' : '#1c1a22', roughness: 0.35, clearcoat: 0.6, side: THREE.DoubleSide }), led = lit(th.led, th.ledI); led.side = THREE.DoubleSide;
   for (const d of [-1, 1]) {
     // 둥근 금속 난간과 그 아래 조명 띠
@@ -168,18 +170,54 @@ export function buildWorld(course, seed) {
     return out;
   };
   const S = (a, b) => a + rand() * (b - a), turn = () => rand() * 6.283;
-  // 받침 기둥
-  if (height) {
-    const legs = [];
-    for (let i = 10; i < N; i += 22) {
-      if (c.kind[i].loop || c.kind[i] === 'gap') continue;
-      const p = at(i, 0, -0.7), y = height(p[0], p[2]) - 1;
-      if (near.some(q => q[1] < p[1] - 5 && (q[0] - p[0]) ** 2 + (q[2] - p[2]) ** 2 < 49)) continue;
-      legs.push([p[0], (p[1] + y) / 2, p[2], 0, [1, p[1] - y, 1]]);
-    }
-    put(cyl(0.3, 0.42, 1, 24), body, legs);
-    put(kit([[lathe([[0.3, 0], [0.75, 0], [0.8, 0.12], [0.55, 0.3], [0.32, 0.5]]), '#fff']]).deleteAttribute('color'), railMat, legs.map(([x, , z]) => [x, height(x, z) - 0.1, z]));
+  /* ----- 받침 구조물 ----- */
+  const SM = {
+    dune: { col: rich(new THREE.MeshStandardMaterial({ color: '#7a4a2c', roughness: 0.75 }), { scale: 2, amt: 0.3, bump: 0.05 }), pier: rich(new THREE.MeshStandardMaterial({ color: '#c99468', roughness: 0.9 }), { scale: 1.2, amt: 0.3, bump: 0.15 }), n: 10 },
+    market: { col: new THREE.MeshPhysicalMaterial({ color: '#8f1f28', roughness: 0.35, clearcoat: 0.6 }), pier: rich(new THREE.MeshStandardMaterial({ color: '#7d778c', roughness: 0.85 }), { scale: 1.2, amt: 0.25, bump: 0.1 }), n: 20 },
+    lava: { col: new THREE.MeshStandardMaterial({ color: '#4a4246', roughness: 0.4, metalness: 0.8 }), pier: rich(new THREE.MeshStandardMaterial({ color: '#40343a', roughness: 0.7 }), { scale: 1, amt: 0.35, bump: 0.2 }), n: 6 },
+    cloud: { col: new THREE.MeshPhysicalMaterial({ color: '#f1e9dc', roughness: 0.3, clearcoat: 0.6 }), pier: rich(new THREE.MeshStandardMaterial({ color: '#b7a79c', roughness: 0.85 }), { scale: 1, amt: 0.3, bump: 0.2 }), n: 24 },
+    orbit: { col: metal('#8f9ab2', 0.35), pier: new THREE.MeshStandardMaterial({ color: '#2a3040', roughness: 0.4, metalness: 0.7 }), n: 8 },
+  }[c.id];
+  const beams = { a: [], b: [], m: [] }, blocks = [], feet = [], lampsU = [], Y = V(0, 1, 0);
+  const beam = (k, p, q, r) => { const d = V(q[0] - p[0], q[1] - p[1], q[2] - p[2]), L = d.length(); if (L > 0.05) beams[k].push(new THREE.Matrix4().compose(V((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2), new THREE.Quaternion().setFromUnitVectors(Y, d.normalize()), V(r, L, r))); };
+  const frameAt = (i, u, h, sc) => new THREE.Matrix4().makeBasis(V(...c.B[i]), V(...c.U[i]), V(...c.T[i])).setPosition(...at(i, u, h)).scale(V(...sc));
+  const mix = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t);
+  // 트랙 밑: 가로 갈비대와 세로 보
+  for (let i = 3; i < N - 2; i += 4) {
+    if (c.kind[i] === 'gap') continue; const w = c.hw[i];
+    blocks.push(frameAt(i, 0, -1.0, [w * 1.7, 0.26, 0.3])); for (const d of [-1, 1]) beam('m', at(i, d * w * 0.84, -1.0), at(i, d * (w + 0.2), -0.32), 0.07);
+    const j = Math.min(N - 1, i + 4); if (c.kind[j] !== 'gap') for (const d of [-0.5, 0.5]) beam('b', at(i, d * w, -1.16), at(j, d * c.hw[j], -1.16), 0.11);
+    if (i % 12 === 3 && !c.kind[i].loop) lampsU.push(at(i, 0, -1.22));
   }
+  // 땅까지 내려가는 교각: 두 기둥, 가로대, 엇갈린 가새, 돌 받침. 땅이 없는 코스는 매달린 받침으로 마무리합니다.
+  for (let i = 9; i < N - 3; i += 16) {
+    if (c.kind[i].loop || c.kind[i] === 'gap') continue;
+    const w = c.hw[i] * 0.72, top = [-1, 1].map(d => at(i, d * w, -1.05)), mid0 = at(i, 0, -1.05);
+    if (!height) {
+// 교각 사이를 잇는 아치 회랑과 세로 살, 아치가 만나는 곳의 장식 추
+      const deep = 3.4, ok = j => j < N - 2 && c.kind[j] !== 'gap' && !c.kind[j].loop;
+      const tips = [-1, 1].map(d => at(i, d * w, -1.05 - deep)); tips.forEach((p, e) => { beam('a', top[e], p, 0.2); feet.push([p[0], p[1] + 0.1, p[2], 0, 0.62]); });
+      beam('b', tips[0], tips[1], 0.12); beam('m', top[0], tips[1], 0.07); beam('m', top[1], tips[0], 0.07);
+      if ([...Array(17)].every((_, j) => ok(i + j))) for (const d of [-1, 1]) for (let j = 0; j < 16; j++) {
+        const y = t => -1.12 - (deep - 0.35) * Math.abs(t / 8 - 1) ** 2.6, W = q => c.hw[q] * 0.72 * d; beam('a', at(i + j, W(i + j), y(j)), at(i + j + 1, W(i + j + 1), y(j + 1)), 0.16);
+        if (j && j % 2 === 0) { if (y(j) < -1.35) beam('m', at(i + j, W(i + j), -1.05), at(i + j, W(i + j), y(j)), 0.06); }
+        if (c.id === 'orbit' && j % 4 === 0) beam('m', at(i + j, W(i + j), -1.05), at(i + j + 2, W(i + j + 2), y(j + 2)), 0.05);
+      }
+      continue;
+    }
+    const foot = [-1, 1].map((d, e) => { const p = at(i, d * (w + 0.7), 0); return [p[0], height(p[0], p[2]), p[2]]; }), H = Math.min(top[0][1] - foot[0][1], top[1][1] - foot[1][1]);
+    if (H < 0.8 || near.some(q => q[1] < mid0[1] - 4 && (q[0] - mid0[0]) ** 2 + (q[2] - mid0[2]) ** 2 < 90)) continue;
+    top.forEach((p, e) => { beam('a', p, [foot[e][0], foot[e][1] - 0.6, foot[e][2]], 0.3); feet.push([foot[e][0], foot[e][1] - 0.3, foot[e][2], Math.atan2(c.T[i][0], c.T[i][2]), 1]); });
+    const n = Math.max(1, Math.round(H / 3.2)); for (let e = 0; e < n; e++) { const t0 = e / n + 0.06, t1 = (e + 1) / n - 0.02; beam('m', mix(top[0], foot[0], t0), mix(top[1], foot[1], t1), 0.09); beam('m', mix(top[1], foot[1], t0), mix(top[0], foot[0], t1), 0.09); beam('b', mix(top[0], foot[0], t0), mix(top[1], foot[1], t0), 0.15); }
+    // 기둥 머리의 버팀대: 트랙을 앞뒤로 받쳐 아치처럼 보입니다
+    for (const s of [-1, 1]) { const j = i + s * 5; if (j < 1 || j >= N || c.kind[j] === 'gap' || c.kind[j].loop) continue; top.forEach((p, e) => { const a = mix(p, foot[e], Math.min(0.6, 2.4 / H)), b = at(j, (e ? 1 : -1) * w, -1.05), m = mix(a, b, 0.5); m[1] -= 0.12; beam('b', a, m, 0.14); beam('b', m, b, 0.14); }); }
+  }
+  const field = (geo, mat, list) => { if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); };
+  const unit = new THREE.CylinderGeometry(1, 1, 1, SM.n, 1);
+  field(unit, SM.col, beams.a); field(unit, SM.col, beams.b); field(new THREE.CylinderGeometry(1, 1, 1, 10), railMat, beams.m); field(box(1, 1, 1), SM.col, blocks);
+  if (height) { put(kit([[box(1.7, 0.5, 1.7), '#fff', [0, 0.1, 0]], [box(1.3, 0.45, 1.3), '#fff', [0, 0.55, 0]], [box(0.95, 0.4, 0.95), '#fff', [0, 0.95, 0]]]).deleteAttribute('color'), SM.pier, feet); put(kit([[tor(0.4, 0.07).rotateX(PI2), '#fff', [0, 1.22, 0]]]).deleteAttribute('color'), railMat, feet); }
+  else { put(kit([[lathe([[0, -1.3], [0.12, -1.1], [0.42, -0.6], [0.62, -0.1], [0.5, 0.2], [0.24, 0.35]]), '#fff']]).deleteAttribute('color'), c.id === 'cloud' ? railMat : SM.pier, feet); put(c.id === 'cloud' ? ball(0.28) : cyl(0.34, 0.2, 0.25), c.id === 'cloud' ? railMat : led, feet.map(([x, y, z]) => [x, y - (c.id === 'cloud' ? 1.45 : 1.2), z]), { cast: false }); }
+  put(ball(0.16, 14), lit(th.led, Math.max(1.2, th.ledI)), lampsU, { cast: false });
   DECOR[c.id]({ g, c, th, put, scatter, S, turn, rand, height, at, N, near, mid, size, bb, ticks });
 
   /* ----- 장애물 ----- */
@@ -187,39 +225,41 @@ export function buildWorld(course, seed) {
   const spot = (o, s, u, h) => { const p = place(c, s, u, h, []); o.position.set(...p); o.quaternion.setFromRotationMatrix(base(s)); g.add(o); o.traverse(m => { m.castShadow = m.receiveShadow = true; }); return o; };
   const mesh = (geo, mat) => new THREE.Mesh(geo, mat);
   const lacq = col => new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.2 });
-  const mPost = lacq(th.post), mMove = metal(th.move, 0.2), mGlow = lit(th.led, Math.max(1.4, th.ledI)), white = new THREE.MeshPhysicalMaterial({ color: '#f4ece0', roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05 }), dark = new THREE.MeshStandardMaterial({ color: '#24222b', roughness: 0.3, metalness: 0.8 });
-  const pinG = lathe([[0.36, 0], [0.36, 0.08], [0.29, 0.16], [0.24, 0.5], [0.22, 0.95], [0.27, 1.02]], 32), pinR = tor(0.27, 0.045, undefined, 32).rotateX(Math.PI / 2), capG = ball(0.31, 28);
-  for (const o of c.posts) {
-    const q = new THREE.Group(), add = (geo, mat, y) => { const m = mesh(geo, mat); m.position.y = y; q.add(m); };
-    if (o.type === 'pin') { add(pinG, white, 0); add(pinR, mMove, 1.04); add(pinR, mMove, 0.14); add(capG, mPost, 1.26); }
-    else { const r = o.r; add(lathe([[r * 1.1, 0], [r * 1.12, 0.12], [r * 0.98, 0.2], [r * 0.98, 0.5]], 48), white, 0); add(tor(r, 0.09).rotateX(Math.PI / 2), mGlow, 0.52); add(lathe([[r * 1.02, 0.58], [r * 1.04, 0.68], [r * 0.9, 0.82], [r * 0.5, 0.95], [0, 1]], 48), mPost, 0); add(tor(r * 0.55, 0.035).rotateX(Math.PI / 2), mMove, 0.94); add(ball(0.13), mMove, 1.02); }
-    spot(q, o.s, o.u, 0);
+  const mPost = lacq(th.post), mMove = metal(th.move, c.id === 'cloud' ? 0.3 : 0.2), mGlow = lit(th.led, Math.max(1.4, th.ledI)), white = new THREE.MeshPhysicalMaterial({ color: '#f4ece0', roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.05 }), dark = new THREE.MeshStandardMaterial({ color: '#24222b', roughness: 0.3, metalness: 0.8 });
+  if (c.id === 'cloud') mMove.metalness = 0.72;
+  const K = makeProps(c.id, {
+    metal: mMove, glow: mGlow, dark,
+    accent: mPost, wood: c.id === 'market' || c.id === 'dune' ? rich(new THREE.MeshPhysicalMaterial({ color: c.id === 'dune' ? '#7d4a2b' : '#5a2a22', roughness: 0.5, clearcoat: 0.4 }), { scale: 2.5, amt: 0.3, bump: 0.03 }) : dark,
+    stone: c.id === 'cloud' ? white : c.id === 'orbit' ? metal('#aab4c8', 0.3) : rich(new THREE.MeshStandardMaterial({ color: { dune: '#d8ab7c', market: '#b9b2c4', lava: '#4a3c42' }[c.id], roughness: 0.7 }), { scale: 2.5, amt: 0.25, bump: 0.05 }),
+  });
+  const memo = {}, once = (k, f) => (memo[k] ??= f())();
+  for (const o of c.posts) spot(o.type === 'pin' ? K.pin() : o.type === 'hub' ? K.hub() : K.bumper(), o.s, o.u, 0);
+  for (const o of c.discs) {
+    // 가운데가 낮은 바닥에 맞춰 원판도 살짝 오목하게 휘어 있습니다.
+    const q = new THREE.Group(), r = once('disc', () => K.disc(o.r)); r.traverse(m => { if (m.geometry && !m.geometry.userData.bent) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + (p.getX(i) ** 2 + p.getZ(i) ** 2) * 0.02 + 0.05); m.geometry.userData.bent = 1; m.geometry.computeVertexNormals(); } });
+    q.add(r); spot(q, o.s, o.u, 0); ticks.push(t => { r.rotation.y = o.w * t; });
   }
   for (const o of c.bars) {
-    const q = new THREE.Group(), r = new THREE.Group();
-    for (let k = 0; k < 2; k++) {
-      const a = mesh(new THREE.CapsuleGeometry(0.2, o.len * 2, 6, 14).rotateX(Math.PI / 2), mMove), w = mesh(box(0.06, 0.42, o.len * 1.7), mPost);
-      a.rotation.y = w.rotation.y = k * Math.PI / 2; w.position.y = 0.3; r.add(a, w);
-    }
-    r.position.y = 0.42; const p = mesh(cyl(0.34, 0.45, 1.3, 18), dark), t = mesh(ball(0.36, 16), mPost); p.position.y = 0.6; t.position.y = 1.3; q.add(r, p, t);
+    const q = new THREE.Group(), r = once('b' + o.len, () => K.blades(o.len)); r.position.y = 0.42; q.add(r, K.hub());
     spot(q, o.s, o.u, 0); ticks.push(t => { r.rotation.y = o.w * t; });
   }
   for (const o of c.gates) {
-    const q = new THREE.Group(), b = mesh(new THREE.CapsuleGeometry(0.3, o.half * 2, 6, 14).rotateZ(Math.PI / 2), mMove), p = mesh(box(o.half * 2, 0.8, 0.2), mPost);
-    b.position.y = 0.45; p.position.y = 0.85; q.add(b, p); for (let i = -2; i <= 2; i++) { const s = mesh(box(0.07, 0.82, 0.24), i ? mMove : mGlow); s.position.set(i * o.half * 0.45, 0.85, 0); q.add(s); }
-    const h = new THREE.Group(); h.add(q); spot(h, o.s, 0, 0);
+    const q = once('g' + o.half, () => K.gate(o.half)), h = new THREE.Group(); h.add(q); spot(h, o.s, 0, 0);
     ticks.push(t => { const u = Math.sin(o.w * t + o.ph) * o.amp; q.position.set(u, dish(u), 0); });
   }
   for (const o of c.hams) {
-    const q = new THREE.Group(), w = c.hw[Math.round(o.s / DS)] + 0.9, H = 6.4;
-    for (const d of [-1, 1]) { const l = mesh(cyl(0.22, 0.3, H + 1, 12), mPost); l.position.set(d * w, H / 2, 0); q.add(l); }
-    const top = mesh(cyl(0.26, 0.26, w * 2 + 0.8, 12).rotateZ(Math.PI / 2), mPost); top.position.y = H; q.add(top);
-    const arm = new THREE.Group(), rod = mesh(cyl(0.11, 0.11, H - 1, 8), dark), head = mesh(ball(o.r, 40), mMove), ring = mesh(tor(o.r * 1.0, 0.07), mGlow);
-    rod.position.y = -(H - 1) / 2; head.position.y = ring.position.y = -(H - 1); arm.add(rod, head, ring); arm.position.y = H; q.add(arm);
+    const w = c.hw[Math.round(o.s / DS)] + 1.1, H = 6.4, q = once('f' + w.toFixed(1), () => K.frame(w, H)), arm = new THREE.Group(), head = K.head();
+    for (const x of [-0.09, 0.09]) { const rod = mesh(cyl(0.045, 0.045, H - 2, 8), mMove); rod.position.set(x, -(H - 2) / 2, 0); arm.add(rod); }
+    head.position.y = -(H - 1); arm.add(head); arm.position.y = H; q.add(arm);
     spot(q, o.s, 0, 0); ticks.push(t => { const u = Math.sin(o.w * t + o.ph) * o.amp; arm.rotation.z = Math.asin(Math.min(0.95, Math.abs(u) / (H - 1))) * Math.sign(u); });
   }
-  for (const o of c.isles) for (let s = o.s1; s <= o.s2 + 0.01; s += 0.75) {
-    const q = mesh(lathe([[0.36, 0], [0.34, 0.1], [0.27, 0.2], [0.27, 0.75], [0.33, 0.82], [0.3, 0.95], [0, 1.02]], 28), Math.round((s - o.s1) / 0.75) % 2 ? white : mMove); q.scale.z = 1.25; spot(q, s, o.u, 0);
+  for (const o of c.isles) {
+    const u2 = o.u2 ?? o.u, L = Math.hypot(o.s2 - o.s1, u2 - o.u), n = Math.max(1, Math.round(L / 0.8)), yaw = Math.atan2(u2 - o.u, o.s2 - o.s1);
+    for (let e = 0; e <= n; e++) {
+      const at1 = t => [o.s1 + (o.s2 - o.s1) * t, o.u + (u2 - o.u) * t], add = (part, [s, u]) => { const h = new THREE.Group(), q = part(); q.rotation.y = yaw; h.add(q); spot(h, s, u, 0); return q; };
+      if (e % 2 === 0 || e === n) add(K.post, at1(e / n));
+      if (e < n) add(K.rail, at1((e + 0.5) / n)).scale.z = L / n / 0.8;
+    }
   }
   const arrows = (col, back) => paint(256, 256, x => { x.clearRect(0, 0, 256, 256); x.strokeStyle = col; x.lineWidth = 34; x.lineJoin = 'round'; for (const y of [40, 168]) { x.beginPath(); x.moveTo(40, y + (back ? 60 : 0)); x.lineTo(128, y + (back ? 0 : 60)); x.lineTo(216, y + (back ? 60 : 0)); x.stroke(); } });
   const patch = (s1, s2, u1, u2, col, back) => {

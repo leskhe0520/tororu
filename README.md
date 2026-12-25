@@ -33,7 +33,8 @@ GitHub Pages는 Settings → Pages에서 `main` 브랜치의 `/ (root)`를 고�
 ## 구조
 
 - `js/engine.js` 트랙, 물리, 명단 처리
-- `js/world.js` 코스별 배경과 모형
+- `js/world.js` 트랙, 받침 구조물, 코스별 배경
+- `js/props.js` 코스별 장애물 모형
 - `js/shaders.js` 유리구슬, 하늘, 용암, 구름 셰이더
 - `js/view.js` 3D 화면, 카메라, 이름표
 - `js/app.js` 조작과 진행

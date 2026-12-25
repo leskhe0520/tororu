@@ -52,6 +52,16 @@ const parts = {
     t.o.isles.push({ s1: s + 4, s2: s + 13, u: 0 }, { s1: s + 17, s2: s + 28, u: -1.9 }, { s1: s + 17, s2: s + 28, u: 1.9 });
     t.o.pads.push({ s1: s + 21, s2: s + 24, u1: -1.4, u2: 1.4 });
   },
+  // 벽이 양쪽에서 번갈아 뻗어 나와 지그재그로 돌아 내려갑니다.
+  fins(t) {
+    const s = t.s; t.road(36, 0, 0.27);
+    for (let i = 0; i < 5; i++) { const d = i % 2 ? 1 : -1; t.o.isles.push({ s1: s + 3 + i * 6.3, s2: s + 7.6 + i * 6.3, u: d * 4.8, u2: d * 0.7 }); }
+  },
+  // 빙글빙글 도는 원판이 구슬을 옆으로 실어 나릅니다.
+  discs(t) {
+    const s = t.s; t.road(33, 0, 0.25);
+    [[8, 2.4], [16.5, -2.6], [25, 2.8]].forEach(([d, w]) => { t.o.discs.push({ s: s + d, u: 0, r: 4, w }); t.post(s + d, 0, 0.45, 0.6, 'hub'); });
+  },
   wind(t) {
     const s = t.s; t.road(26, 0, 0.27, 4.2);
     t.o.winds.push({ s1: s + 5, s2: s + 21, on: 1.2, off: 1.8 });
@@ -68,15 +78,15 @@ const parts = {
   },
 };
 export const COURSES = [
-  { id: 'dune', name: '노을 사막', note: '협곡을 건너뛰는 점프', plan: ['ess', 'pins', 'jump', 'bend-', 'bumpers', 'bend', 'jump', 'mills'] },
-  { id: 'market', name: '달밤 야시장', note: '등불 사이 회전문과 풍차', plan: ['mills', 'ess-', 'gates', 'bend', 'islands', 'bend-', 'mills', 'ess', 'gates'] },
-  { id: 'lava', name: '용암 협곡', note: '좌우로 휘두르는 쇠망치', plan: ['ess', 'hammers', 'loop', 'bend-', 'islands', 'jump', 'bend', 'hammers', 'bumpers'] },
-  { id: 'cloud', name: '구름 정원', note: '긴 나선 내리막과 맞바람', plan: ['pins', 'helix', 'wind', 'ess-', 'bumpers', 'jump', 'mills'] },
+  { id: 'dune', name: '노을 사막', note: '점프와 지그재그 돌담', plan: ['ess', 'pins', 'jump', 'bend-', 'fins', 'bend', 'jump', 'bumpers'] },
+  { id: 'market', name: '달밤 야시장', note: '풍차, 회전 원판, 움직이는 문', plan: ['mills', 'ess-', 'gates', 'bend', 'discs', 'bend-', 'islands', 'bend', 'gates'] },
+  { id: 'lava', name: '용암 협곡', note: '좌우로 휘두르는 쇠망치', plan: ['ess', 'hammers', 'loop', 'bend-', 'fins', 'jump', 'bend', 'hammers', 'bumpers'] },
+  { id: 'cloud', name: '구름 정원', note: '긴 나선 내리막과 맞바람', plan: ['pins', 'helix', 'wind', 'ess-', 'discs', 'jump', 'bumpers'] },
   { id: 'orbit', name: '별빛 정거장', note: '할 때마다 새로 조립되는 코스', plan: null },
 ];
 function randomPlan(rand) {
   const flow = shuffle(['loop', 'jump', 'ess', 'bend', 'helix'], rand).slice(0, 4);
-  const play = shuffle(['pins', 'bumpers', 'mills', 'gates', 'hammers', 'islands', 'wind'], rand).slice(0, 5);
+  const play = shuffle(['pins', 'bumpers', 'mills', 'gates', 'hammers', 'islands', 'wind', 'fins', 'discs'], rand).slice(0, 5);
   const turns = shuffle(['', '-', '', '-'], rand);
   return play.flatMap((p, i) => i < 4 ? [p, flow[i] + (/jump/.test(flow[i]) ? '' : turns[i])] : [p]);
 }
@@ -85,7 +95,7 @@ export function buildCourse(id, seed = 1) {
   const def = COURSES.find(c => c.id === id) || COURSES[0];
   const k = [], sl = [], hw = [], kind = [];
   const t = {
-    s: 0, o: { posts: [], bars: [], gates: [], hams: [], isles: [], pads: [], winds: [] },
+    s: 0, o: { posts: [], bars: [], gates: [], hams: [], isles: [], pads: [], winds: [], discs: [] },
     road(len, turn, slope, half = 5, type = '') {
       const n = Math.round(len / DS);
       for (let i = 0; i < n; i++) {
@@ -134,6 +144,7 @@ export function buildCourse(id, seed = 1) {
   c.hams.forEach(o => put(o, o.s - o.r, o.s + o.r, 3));
   c.isles.forEach(o => put(o, o.s1, o.s2, 4));
   c.pads.forEach(o => put(o, o.s1, o.s2, 5));
+  c.discs.forEach(o => put(o, o.s - o.r, o.s + o.r, 7));
   c.winds.forEach(o => put(o, o.s1, o.s2, 6));
   return c;
 }
@@ -235,7 +246,8 @@ export class Race {
           }
         } else if (type === 2) { const u = swing(o, t); this.hitSeg(m, o.s, u - o.half, o.s, u + o.half, 0.3, 0.3, 0, Math.cos(o.w * t + o.ph) * o.amp * o.w); }
         else if (type === 3) this.hit(m, o.s, swing(o, t), o.r, 0.5, 0, Math.cos(o.w * t + o.ph) * o.amp * o.w);
-        else if (type === 4) this.hitSeg(m, o.s1, o.u, o.s2, o.u, 0.3, 0.4);
+        else if (type === 4) this.hitSeg(m, o.s1, o.u, o.s2, o.u2 ?? o.u, 0.3, 0.4);
+        else if (type === 7) { const ds = m.s - o.s, du = m.u - o.u; if (ds * ds + du * du < o.r * o.r) { m.vs -= o.w * du * 2.2 * dt; m.vu += o.w * ds * 2.2 * dt; } }
         else if (type === 5) { if (m.s > o.s1 && m.s < o.s2 && m.u > o.u1 && m.u < o.u2) m.vs += 22 * dt; }
         else if (m.s > o.s1 && m.s < o.s2 && t % (o.on + o.off) < o.on) m.vs -= 15 * dt;
       }
